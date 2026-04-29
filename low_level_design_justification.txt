@@ -1,0 +1,1190 @@
+FinFlow Churn Prediction and Retention Prioritization
+Low-Level Design and Technology Justification
+
+Purpose:
+This document explains the low-level design of the FinFlow churn project. It covers every major technology, library, file, function responsibility, data flow, model choice, frontend design choice, and output artifact. It also explains why each choice was made and why common alternatives were not used.
+
+
+1. OVERALL SYSTEM DESIGN
+
+What we built:
+We built an end-to-end customer churn prediction and retention prioritization system. The system starts with a CSV dataset and produces:
+- EDA summaries and charts.
+- Trained churn prediction model.
+- Churn probability for each customer.
+- Risk levels.
+- Customer lifetime value.
+- Priority score.
+- Prioritized customer segments.
+- Top-20 save list.
+- Retention strategy proposal.
+- Custom frontend dashboard.
+
+Why we designed it this way:
+The business goal is not only to predict churn. The real goal is to help FinFlow decide which customers to save first. Therefore, the design moves from raw data to model to business action.
+
+High-level data flow:
+dataset.csv
+  -> EDA
+  -> feature preparation
+  -> model training
+  -> model evaluation
+  -> best model selection
+  -> churn probability scoring
+  -> CLV calculation
+  -> priority score calculation
+  -> top-20 save list
+  -> dashboard and strategy proposal
+
+Why not build only a model notebook:
+A notebook is useful for experimentation, but this assessment needs a complete project. Separate scripts, outputs, README, and dashboard make the work easier to run, review, and present.
+
+
+2. PROJECT STRUCTURE DESIGN
+
+Project folder:
+finflow-churn-project/
+
+Files and folders:
+- dataset.csv
+- requirements.txt
+- README.md
+- src/
+- models/
+- outputs/
+- frontend/
+
+Why this structure:
+This structure separates data, source code, saved models, generated outputs, and frontend files. It makes the project clean and easy to navigate.
+
+Why not keep everything in one folder:
+Putting scripts, images, model files, and CSV outputs in one folder becomes confusing. A structured folder layout improves maintainability and assessment readability.
+
+
+3. DATASET FILE DESIGN
+
+File:
+dataset.csv
+
+Purpose:
+Stores the customer churn dataset used for training and analysis.
+
+Why CSV:
+CSV is simple, portable, and readable by pandas, Excel, and most data tools. It is suitable for a 1000-row assessment dataset.
+
+Why not database:
+A database would be unnecessary overhead for a small synthetic dataset. CSV is enough for reproducible local execution.
+
+
+4. PYTHON AS MAIN ML LANGUAGE
+
+Technology:
+Python
+
+Why used:
+Python is the standard language for data science and machine learning. It has mature libraries for data processing, modeling, visualization, and model persistence.
+
+Why not Java/C++:
+Java and C++ are powerful, but they require more boilerplate for data analysis and ML experimentation. Python is faster for assessment-level ML projects.
+
+Why not R:
+R is strong for statistics, but Python integrates more naturally with scikit-learn, frontend file generation, and general project scripting.
+
+
+5. requirements.txt DESIGN
+
+File:
+requirements.txt
+
+Contents:
+- pandas
+- numpy
+- scikit-learn
+- matplotlib
+- seaborn
+- joblib
+
+Purpose:
+Documents the exact libraries needed to run the project.
+
+Why used:
+It allows anyone to install dependencies using:
+pip install -r requirements.txt
+
+Why not rely on global packages:
+Global environments can have version conflicts. A requirements file makes setup clearer and more reproducible.
+
+
+6. VIRTUAL ENVIRONMENT DESIGN
+
+Tool:
+venv
+
+Purpose:
+Creates an isolated Python environment.
+
+Why used:
+The system Python environment had a pandas/numpy incompatibility. A virtual environment avoids such conflicts and keeps project dependencies isolated.
+
+Why not Conda:
+Conda is useful but heavier. venv is built into Python and sufficient for this project.
+
+
+7. pandas DESIGN
+
+Library:
+pandas
+
+Used in:
+- src/utils.py
+- src/eda.py
+- src/train_model.py
+- src/prioritize_customers.py
+
+Purpose:
+- Read CSV files.
+- Normalize column names.
+- Select model features.
+- Convert data types.
+- Calculate statistics.
+- Create output tables.
+- Save CSV outputs.
+
+Why used:
+pandas is designed for tabular data. Customer churn data is structured in rows and columns, so pandas is the natural tool.
+
+Why not raw Python lists/dicts:
+Raw Python can read CSVs, but filtering, grouping, statistics, missing value checks, and output generation become verbose and error-prone.
+
+Why not SQL:
+The source data is a CSV and the dataset is small. SQL would add unnecessary setup.
+
+
+8. NumPy DESIGN
+
+Library:
+numpy
+
+Used in:
+- src/utils.py
+
+Purpose:
+- Numeric handling.
+- np.nan for missing numerical summary values.
+- Compatibility with pandas/scikit-learn calculations.
+
+Why used:
+NumPy is the foundation for numerical computing in Python. pandas and scikit-learn work closely with NumPy arrays.
+
+Why not only Python math:
+NumPy handles array-based operations more efficiently and integrates with the ML stack.
+
+
+9. pathlib DESIGN
+
+Library:
+pathlib
+
+Used in:
+- src/utils.py
+
+Purpose:
+Defines paths such as:
+- PROJECT_ROOT
+- DATASET_PATH
+- MODELS_DIR
+- OUTPUTS_DIR
+- CHARTS_DIR
+
+Why used:
+pathlib provides clean, object-oriented path handling. It reduces mistakes caused by manual string concatenation.
+
+Why not hardcoded strings everywhere:
+Hardcoded paths are difficult to maintain and can break if the project is moved.
+
+
+10. re DESIGN
+
+Library:
+re
+
+Used in:
+- src/utils.py
+
+Purpose:
+Normalizes column names and creates safe filenames.
+
+Example:
+Support_Tickets_Last_6M can be matched with Support_Tickets because names are normalized before comparison.
+
+Why used:
+Real datasets often have small naming differences. Regex helps make column matching more flexible.
+
+Why not exact column matching only:
+Exact matching would fail if the dataset uses a slightly different but equivalent column name.
+
+
+11. COLUMN NORMALIZATION DESIGN
+
+Function:
+normalize_columns()
+
+Purpose:
+Maps alternate column names to canonical project names.
+
+Examples:
+- Support_Tickets_Last_6M -> Support_Tickets
+- Avg_Monthly_Revenue_INR -> Avg_Monthly_Revenue
+
+Why used:
+The assessment explicitly says slightly different column names should be handled gracefully.
+
+Why not manually rename only this dataset:
+Manual renaming would work only for this exact CSV. A mapping system is more robust and professional.
+
+
+12. DATA VALIDATION DESIGN
+
+Function:
+validate_required_columns()
+
+Purpose:
+Checks that required columns exist before training or EDA.
+
+Why used:
+Failing early with a clear error is better than a cryptic model error later.
+
+Why not let pandas/scikit-learn fail:
+Default errors can be confusing for beginners. Custom validation improves debugging and project quality.
+
+
+13. FEATURE SELECTION DESIGN
+
+Function:
+get_feature_columns()
+
+Purpose:
+Selects only the allowed model features.
+
+Included features:
+- Age
+- Account_Age_Months
+- Avg_Monthly_Transactions
+- Last_Login_Days_Ago
+- Support_Tickets
+- Feature_Usage_Score
+- Avg_Monthly_Revenue
+
+Excluded:
+- Customer_ID
+- Churned
+
+Why exclude Customer_ID:
+It is an identifier, not a behavioral signal.
+
+Why exclude Churned:
+It is the target label. Using it as input would cause target leakage.
+
+Why use numeric features only:
+The given dataset is numeric and the required models work directly with numeric inputs.
+
+
+14. MISSING VALUE HANDLING DESIGN
+
+Library/class:
+SimpleImputer(strategy="median")
+
+Used in:
+src/train_model.py
+
+Purpose:
+Replaces missing numeric values with the median.
+
+Why median:
+Median is robust to outliers. For financial and behavioral data, outliers can exist, so median is safer than mean.
+
+Why use SimpleImputer inside Pipeline:
+It ensures the same missing value treatment is applied consistently during training and prediction.
+
+Why not drop rows:
+The dataset has only 1000 rows. Dropping rows can reduce training data and bias the model.
+
+Why not mean imputation:
+Mean is sensitive to outliers.
+
+
+15. TRAIN-TEST SPLIT DESIGN
+
+Tool:
+train_test_split
+
+Parameters:
+- test_size=0.2
+- random_state=42
+- stratify=y
+
+Why test_size=0.2:
+The assessment specified it. It gives 80% data for training and 20% for testing.
+
+Why random_state=42:
+It makes results reproducible.
+
+Why stratify=y:
+It preserves the churn/non-churn class ratio in train and test sets.
+
+Why not train on all data:
+Without a test set, we cannot fairly evaluate performance on unseen data.
+
+Why not cross-validation:
+Cross-validation is useful, but the assessment specified train_test_split with particular parameters.
+
+
+16. MODEL 1 DESIGN: DECISION TREE
+
+Model:
+DecisionTreeClassifier
+
+Parameters:
+max_depth=4
+min_samples_leaf=20
+class_weight="balanced"
+random_state=42
+
+Why used:
+Decision Tree is interpretable and easy to explain. It provides a useful baseline and feature importance.
+
+Why max_depth=4:
+Limits complexity and reduces overfitting.
+
+Why min_samples_leaf=20:
+Prevents the tree from creating rules based on very few customers.
+
+Why class_weight="balanced":
+Churn datasets are often imbalanced. Balanced class weights help the model pay more attention to churned customers.
+
+Why not unlimited tree depth:
+An unrestricted tree can overfit and memorize training data.
+
+Why not Logistic Regression:
+The assessment specifically required Decision Tree and Gradient Boosting as main models.
+
+
+17. MODEL 2 DESIGN: GRADIENT BOOSTING
+
+Model:
+GradientBoostingClassifier
+
+Parameters:
+n_estimators=100
+learning_rate=0.1
+max_depth=3
+random_state=42
+
+Why used:
+Gradient Boosting captures non-linear relationships and feature interactions better than a single tree.
+
+Why n_estimators=100:
+Creates enough weak learners for strong performance without becoming too heavy.
+
+Why learning_rate=0.1:
+Common practical default that allows gradual learning.
+
+Why max_depth=3:
+Uses shallow trees to reduce overfitting.
+
+Why not XGBoost/LightGBM/CatBoost:
+They are strong alternatives, but they add extra dependencies. scikit-learn Gradient Boosting is enough for this assessment and keeps the tech stack simple.
+
+Why not deep learning:
+The dataset is small and tabular. Deep learning would be overkill, less interpretable, and more likely to overfit.
+
+
+18. scikit-learn DESIGN
+
+Library:
+scikit-learn
+
+Used for:
+- SimpleImputer
+- Pipeline
+- train_test_split
+- DecisionTreeClassifier
+- GradientBoostingClassifier
+- Evaluation metrics
+
+Why used:
+scikit-learn is reliable, beginner-friendly, and ideal for classical ML on tabular datasets.
+
+Why not TensorFlow/PyTorch:
+Those are better suited for deep learning tasks such as images, text, and large-scale neural networks. This project needs explainable classical ML.
+
+Why not AutoML:
+AutoML is forbidden by the assessment restriction.
+
+
+19. PIPELINE DESIGN
+
+Class:
+Pipeline
+
+Purpose:
+Combines imputation and model into one object.
+
+Pipeline steps:
+1. imputer
+2. model
+
+Why used:
+It ensures preprocessing is consistently applied before model training and prediction.
+
+Why not manual preprocessing:
+Manual preprocessing can create mistakes if the training and prediction paths differ.
+
+
+20. EVALUATION METRIC DESIGN
+
+Metrics used:
+- Accuracy
+- Precision
+- Recall
+- F1-score
+- ROC-AUC
+- Confusion matrix
+- Classification report
+
+Why accuracy:
+Gives general correctness.
+
+Why precision:
+Shows how many predicted churners actually churned.
+
+Why recall:
+Shows how many actual churners were caught.
+
+Why F1-score:
+Balances precision and recall.
+
+Why ROC-AUC:
+Measures ranking/separation quality across thresholds.
+
+Why confusion matrix:
+Shows false positives and false negatives clearly.
+
+Why not accuracy alone:
+Churn data is often imbalanced. A model can look accurate while missing churners.
+
+
+21. MODEL SELECTION DESIGN
+
+Selection rule:
+Highest F1-score, with ROC-AUC as tie breaker.
+
+Why used:
+F1-score balances precision and recall, which matters in churn prediction. ROC-AUC confirms separation ability.
+
+Why not select by accuracy:
+Accuracy can be misleading in imbalanced classification problems.
+
+Selected model:
+Gradient Boosting.
+
+Why:
+It achieved stronger F1-score and ROC-AUC on the test set.
+
+
+22. CHURN PROBABILITY DESIGN
+
+Output:
+Churn_Probability
+
+Method:
+best_model.predict_proba(X_full)[:, 1]
+
+Why probability:
+Business teams need ranking, not only yes/no prediction. Probability allows prioritization.
+
+Why not only predicted class:
+Class labels hide urgency differences. A 0.90 probability customer is more urgent than a 0.51 probability customer.
+
+
+23. RISK LEVEL DESIGN
+
+Function:
+risk_level()
+
+Rules:
+- < 0.35 = Low Risk
+- 0.35 to 0.65 = Medium Risk
+- > 0.65 = High Risk
+
+Why used:
+Risk levels make probabilities understandable for business users.
+
+Why these thresholds:
+They create practical low, medium, and high categories for campaign planning.
+
+Why not only probability:
+Raw probabilities are useful for analysts, but risk labels are easier for marketing and support teams.
+
+
+24. CLV DESIGN
+
+Function:
+add_customer_value_columns()
+
+Formula:
+CLV = Avg_Monthly_Revenue x Expected_Months
+
+Expected months:
+Expected_Months = max(1, 12 - Last_Login_Days_Ago / 30)
+
+Why used:
+CLV estimates customer value and helps prioritize retention spend.
+
+Why use Last_Login_Days_Ago in Expected_Months:
+Inactive customers are assumed to have lower expected remaining relationship duration.
+
+Why max(1, ...):
+Prevents expected months from becoming zero or negative.
+
+Why not advanced CLV model:
+The dataset is small and synthetic. A simple practical CLV is suitable for the assessment.
+
+Why use transaction proxy if revenue missing:
+If revenue is unavailable, transaction activity can approximate customer value. But true CLV requires revenue or margin data.
+
+
+25. PRIORITY SCORE DESIGN
+
+Formula:
+Priority_Score = Churn_Probability x CLV
+
+Why used:
+It combines risk and value. A high score means the customer is valuable and likely to churn.
+
+Why not sort only by churn probability:
+That could prioritize low-value customers.
+
+Why not sort only by CLV:
+That could prioritize valuable customers who are not at risk.
+
+
+26. PRIORITY SEGMENT DESIGN
+
+Function:
+make_priority_segment()
+
+Rules:
+High Priority:
+Churn_Probability >= 0.65 and CLV is in top 33%.
+
+Medium Priority:
+Churn_Probability >= 0.35 and not High Priority.
+
+Low Priority:
+All others.
+
+Why used:
+Segments make the output easier to act on.
+
+Why top 33% CLV:
+It creates a clear high-value group without making the campaign too broad.
+
+Why not use only high-risk customers:
+Not every high-risk customer has high business value.
+
+
+27. PRIMARY RETENTION REASON DESIGN
+
+Function:
+primary_retention_reason()
+
+Reasons:
+- High inactivity
+- Low feature usage
+- High support tickets
+- Low transaction activity
+- High churn probability and customer value
+
+Why used:
+The top-20 list should not only say who to target. It should also explain why each customer needs action.
+
+Why not use model internals for every customer reason:
+Per-customer explainability would require SHAP or similar tools. For this assessment, rule-based reasons from behavior are simpler and explainable.
+
+
+28. EDA SCRIPT DESIGN
+
+File:
+src/eda.py
+
+Responsibilities:
+- Load dataset.
+- Normalize columns.
+- Print dataset shape and columns.
+- Check missing values.
+- Show churn class distribution.
+- Calculate churn rate.
+- Show numeric statistics.
+- Compare churned vs non-churned feature means.
+- Save charts.
+- Save business observations.
+
+Why separate EDA file:
+EDA is a separate responsibility from model training. This keeps code organized.
+
+Why not combine EDA and model training:
+Combining everything makes scripts harder to understand and maintain.
+
+
+29. EDA VISUALIZATION DESIGN
+
+Libraries:
+matplotlib and seaborn
+
+Charts:
+- Class distribution chart.
+- Distribution plots.
+- Boxplots.
+- Correlation heatmap.
+
+Why seaborn:
+Seaborn makes statistical plots clean and readable.
+
+Why matplotlib:
+Matplotlib gives control over saving chart files.
+
+Why save PNG charts:
+PNG charts can be used in README, PPT, dashboard, and project outputs.
+
+Why not Excel:
+Code-generated charts are reproducible.
+
+
+30. TRAINING SCRIPT DESIGN
+
+File:
+src/train_model.py
+
+Responsibilities:
+- Load dataset.
+- Prepare feature matrix and target.
+- Split data.
+- Build both required models.
+- Train models.
+- Evaluate models.
+- Select best model.
+- Save model.
+- Save metadata.
+- Save feature importance.
+- Save churn probability scores.
+
+Why separate training script:
+It makes model training repeatable from the command line.
+
+Why save model:
+The trained model can be reused without retraining.
+
+Why save metadata:
+Metrics, selected model, feature columns, and scoring summary are important for transparency.
+
+
+31. MODEL PERSISTENCE DESIGN
+
+Library:
+joblib
+
+File:
+models/churn_model.pkl
+
+Why used:
+joblib is commonly used to save scikit-learn models efficiently.
+
+Why not JSON:
+Model objects cannot be properly represented as plain JSON.
+
+Why not pickle directly:
+joblib is optimized for objects containing NumPy arrays and is commonly recommended for scikit-learn models.
+
+
+32. METADATA DESIGN
+
+Library:
+json
+
+File:
+models/model_metadata.json
+
+Stored information:
+- best_model
+- selection_rule
+- feature_columns
+- target_column
+- class_distribution
+- train/test split settings
+- metrics
+- score summary
+
+Why used:
+JSON is structured, human-readable, and easy for the frontend or other tools to read.
+
+Why not plain text:
+Plain text is less structured and harder to parse programmatically.
+
+
+33. FEATURE IMPORTANCE DESIGN
+
+Output:
+outputs/feature_importance.csv
+outputs/charts/feature_importance.png
+
+Why used:
+Feature importance explains churn drivers and supports business strategy.
+
+Why both CSV and chart:
+CSV is useful for analysis. Chart is useful for presentation and dashboard.
+
+Why not SHAP:
+SHAP provides deeper explainability, but adds dependency and complexity. Feature importance is enough for this assessment.
+
+
+34. PRIORITIZATION SCRIPT DESIGN
+
+File:
+src/prioritize_customers.py
+
+Responsibilities:
+- Load dataset.
+- Load churn scores.
+- Calculate CLV.
+- Calculate priority score.
+- Create priority segments.
+- Create top-20 save list.
+- Write retention strategy proposal.
+
+Why separate prioritization script:
+Prioritization is business logic, separate from model training.
+
+Why not put CLV in train_model.py:
+CLV and campaign prioritization happen after model scoring. Keeping it separate improves clarity.
+
+
+35. OUTPUT CSV DESIGN
+
+Files:
+- churn_probability_scores.csv
+- prioritized_customer_segments.csv
+- top_20_save_list.csv
+- feature_importance.csv
+
+Why CSV:
+CSV is easy to inspect, open in Excel, load in pandas, and use in the frontend.
+
+Why not database:
+The assessment project is local and small. CSV is sufficient.
+
+
+36. RETENTION STRATEGY PROPOSAL DESIGN
+
+File:
+outputs/retention_strategy_proposal.md
+
+Purpose:
+Documents business actions based on model drivers and top-20 save-list patterns.
+
+Why Markdown:
+Markdown is readable, presentation-friendly, and easy to include in reports.
+
+Why not PDF:
+PDF generation would add unnecessary tooling.
+
+
+37. README DESIGN
+
+File:
+README.md
+
+Purpose:
+Explains business problem, dataset, EDA, modeling, metrics, CLV, priority score, outputs, run commands, team roles, and presentation outline.
+
+Why used:
+A README makes the project understandable to evaluators and teammates.
+
+Why not rely only on code comments:
+Code comments explain implementation. README explains project purpose and usage.
+
+
+38. FRONTEND DESIGN
+
+Folder:
+frontend/
+
+Files:
+- index.html
+- styles.css
+- app.js
+
+Purpose:
+Provides a custom dashboard for visualizing outputs.
+
+Why custom frontend:
+The user requested not to use Streamlit. A custom frontend gives full control over theme, layout, colors, and interactivity.
+
+Why not Streamlit:
+Streamlit is quick but less customizable for polished UI. It was also explicitly not desired.
+
+Why not React:
+React would add build tooling and dependencies. A static dashboard is enough for this project.
+
+Why not backend API:
+The dashboard can read generated CSV/JSON files directly. A backend would add unnecessary complexity.
+
+
+39. HTML DESIGN
+
+File:
+frontend/index.html
+
+Purpose:
+Defines dashboard structure:
+- Header.
+- KPI cards.
+- Canvas chart areas.
+- Top-20 table.
+- Search input.
+- EDA chart gallery.
+
+Why HTML:
+HTML is the standard structure layer for web interfaces.
+
+Why not generated UI framework:
+Plain HTML keeps the project lightweight and transparent.
+
+
+40. CSS DESIGN
+
+File:
+frontend/styles.css
+
+Purpose:
+Controls:
+- Dark theme.
+- Layout.
+- Cards.
+- Table styles.
+- Risk colors.
+- Responsive behavior.
+
+Risk color logic:
+- Red for high risk/high priority.
+- Amber for medium risk/medium priority.
+- Teal/green for low risk/low priority.
+
+Why dark theme:
+It gives the dashboard a modern fintech look.
+
+Why adjust contrast:
+Dark themes can reduce readability. Text and chart colors were increased for legibility.
+
+Why not one-color theme:
+Risk dashboards need semantic color. Red/amber/green makes business urgency clear.
+
+
+41. JAVASCRIPT DESIGN
+
+File:
+frontend/app.js
+
+Purpose:
+- Fetch CSV and JSON outputs.
+- Parse CSV.
+- Calculate dashboard counts.
+- Draw charts on canvas.
+- Render searchable table.
+- Handle resize.
+- Show load status.
+
+Why JavaScript:
+It makes the static dashboard interactive in the browser.
+
+Why not a frontend library:
+The needed interactions are simple. Plain JavaScript avoids extra dependencies.
+
+
+42. CSV PARSER DESIGN IN JAVASCRIPT
+
+Function:
+parseCsv()
+
+Purpose:
+Converts CSV text into JavaScript objects.
+
+Why custom parser:
+Avoids adding an external library for simple CSV files.
+
+Why not PapaParse:
+PapaParse is good, but it would add another dependency. The project CSVs are simple enough for a small parser.
+
+
+43. CANVAS CHART DESIGN
+
+Technology:
+HTML Canvas API
+
+Charts:
+- Donut chart.
+- Vertical bar chart.
+- Horizontal bar chart.
+- Histogram.
+- Scatter plot.
+
+Why Canvas:
+Canvas allows custom charts without external dependencies.
+
+Why not Chart.js:
+Chart.js is excellent, but adds dependency. Canvas is enough for the required charts.
+
+Why not D3:
+D3 is powerful but more complex than needed.
+
+
+44. FRONTEND SEARCH DESIGN
+
+Feature:
+Customer search.
+
+Default behavior:
+Shows top-20 save list.
+
+Search behavior:
+Searches all scored customers from prioritized_customer_segments.csv.
+
+Why this design:
+Users expect customer search to find any customer, not only customers in the top-20 list.
+
+Why not search only top 20:
+That made the feature appear broken when searching for a valid customer outside the top 20.
+
+
+45. LOCAL SERVER DESIGN
+
+Tool:
+python3 -m http.server 8000
+
+Purpose:
+Serves frontend files and allows JavaScript to fetch CSV/JSON files.
+
+Why used:
+Browsers can restrict file access when opening HTML directly. A local HTTP server avoids this.
+
+Why not Flask/Django:
+No backend logic is needed. Python's built-in server is enough for static files.
+
+
+46. CURL DESIGN
+
+Tool:
+curl
+
+Purpose:
+Checks that dashboard files, CSVs, images, and JSON are served correctly.
+
+Why used:
+Fast command-line verification.
+
+Why not only browser testing:
+Browser testing is useful, but curl quickly confirms server endpoints.
+
+
+47. NODE SYNTAX CHECK DESIGN
+
+Tool:
+node --check frontend/app.js
+
+Purpose:
+Checks JavaScript syntax without launching a browser.
+
+Why used:
+It catches syntax errors early.
+
+Why not rely only on browser console:
+Browser console testing is slower and may hide errors until interaction.
+
+
+48. PICTOGRAPH/PPT CONTEXT DESIGN
+
+Files:
+- ppt_context.txt
+- role_viva_context.txt
+
+Purpose:
+Support presentation preparation and viva defense.
+
+Why text files:
+They are easy to edit, paste into PPT tools, and review before viva.
+
+Why not create a full PPT directly:
+The user asked for context corpus. A text corpus is flexible for manual or automated slide creation.
+
+
+49. NO PRE-TRAINED MODELS DESIGN
+
+Restriction:
+Pre-trained models are not allowed.
+
+Design response:
+All models are trained from scratch on dataset.csv.
+
+Why important:
+The assessment tests our ML pipeline design, not use of external models.
+
+Why not external ML APIs:
+They violate the restriction and reduce explainability.
+
+
+50. NO AUTOML DESIGN
+
+Restriction:
+AutoML is not allowed.
+
+Design response:
+Models are explicitly defined and trained using scikit-learn.
+
+Why important:
+The evaluator can see exactly what models were used and how they were configured.
+
+Why not AutoML:
+AutoML hides model selection and tuning decisions, which is not suitable for this assessment.
+
+
+51. NO STREAMLIT DESIGN
+
+User requirement:
+Do not just use Streamlit.
+
+Design response:
+Created a custom static dashboard using HTML, CSS, JavaScript, and Canvas.
+
+Why important:
+It provides a more polished and controllable interface.
+
+Why not Streamlit:
+Streamlit is quick for prototypes, but the user wanted a custom frontend.
+
+
+52. LOW-LEVEL FUNCTION RESPONSIBILITY SUMMARY
+
+utils.py:
+- ensure_directories()
+- normalize_columns()
+- load_dataset()
+- validate_required_columns()
+- get_feature_columns()
+- prepare_model_frame()
+- risk_level()
+- calculate_expected_months()
+- add_customer_value_columns()
+- make_priority_segment()
+- primary_retention_reason()
+- safe_filename()
+- class_distribution_text()
+- numeric_churn_summary()
+
+Why centralize utilities:
+Common logic is reused across scripts. Centralizing reduces duplication.
+
+eda.py:
+- print_section()
+- save_class_distribution_chart()
+- save_feature_distribution_charts()
+- save_correlation_heatmap()
+- build_business_observations()
+- main()
+
+train_model.py:
+- build_models()
+- evaluate_model()
+- get_feature_importance()
+- save_feature_importance_chart()
+- save_churn_probability_scores()
+- main()
+
+prioritize_customers.py:
+- load_model_metadata()
+- create_prioritized_segments()
+- create_top_20_save_list()
+- top_driver_text()
+- write_strategy_proposal()
+- main()
+
+frontend/app.js:
+- parseCsv()
+- fetchCsv()
+- fetchJson()
+- draw chart functions
+- renderKpis()
+- renderCustomerTable()
+- renderCharts()
+- initDashboard()
+
+
+53. DESIGN TRADE-OFFS
+
+Simplicity vs complexity:
+The project chooses simple, explainable methods over complex production architecture.
+
+Why:
+It is a 180-minute assessment. The goal is a complete, understandable, working solution.
+
+Interpretability vs maximum accuracy:
+Decision Tree and Gradient Boosting are easier to explain than black-box deep learning models.
+
+Local files vs database:
+CSV and JSON files are enough for this project. A database would add complexity.
+
+Static frontend vs full-stack app:
+A static frontend is enough because all results are generated by scripts.
+
+Feature importance vs SHAP:
+Feature importance is simpler and built into tree models. SHAP is powerful but adds complexity.
+
+
+54. PRODUCTION IMPROVEMENTS
+
+If this project moved to production, we would add:
+- Real historical customer data.
+- More features such as product holdings, salary credits, failed transactions, app crashes, complaints, balances.
+- Cross-validation.
+- Hyperparameter tuning.
+- Probability calibration.
+- Unit tests.
+- Logging.
+- Data validation framework.
+- Model monitoring.
+- Drift detection.
+- Campaign A/B testing.
+- Secure database integration.
+- API service for scoring.
+- Scheduled retraining.
+- Role-based dashboard access.
+
+Why not included now:
+The current project is optimized for assessment completeness, clarity, and time constraints.
+
+
+55. FINAL JUSTIFICATION
+
+The low-level design is intentionally practical:
+- pandas handles tabular customer data.
+- scikit-learn trains explainable models from scratch.
+- matplotlib and seaborn produce reproducible charts.
+- joblib saves the model.
+- JSON and CSV make outputs transparent.
+- HTML/CSS/JavaScript create a custom dashboard without Streamlit.
+- Canvas renders charts without extra frontend dependencies.
+- Utility functions keep logic reusable and clean.
+
+The design is suitable because it solves the actual business problem end to end:
+raw data -> churn model -> churn probability -> CLV -> priority score -> save list -> retention strategy -> dashboard.
+
+This makes the project not just a machine learning exercise, but a business decision-support system for FinFlow.
